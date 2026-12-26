@@ -96,3 +96,24 @@ async fn recycle() {
     assert_eq!(status.available, 1);
     assert_eq!(status.size, 1);
 }
+
+#[tokio::test]
+async fn resize_and_close_detach() {
+    let manager = Manager {
+        create_fail: false,
+        recycle_fail: false,
+        detached: AtomicUsize::new(0),
+    };
+
+    let pool = Pool::builder(manager).max_size(3).build().unwrap();
+    {
+        let _a = pool.get().await.unwrap();
+        let _b = pool.get().await.unwrap();
+        let _c = pool.get().await.unwrap();
+    }
+
+    pool.resize(1);
+    assert_eq!(pool.manager().detached.load(Ordering::Relaxed), 2);
+    pool.close();
+    assert_eq!(pool.manager().detached.load(Ordering::Relaxed), 3);
+}

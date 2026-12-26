@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Call `Manager::detach` for objects dropped by `Pool::resize` and `Pool::close`
+
 ## [0.13.1] - 2026-08-26
 
 - Remove `num_cpus` dependency
