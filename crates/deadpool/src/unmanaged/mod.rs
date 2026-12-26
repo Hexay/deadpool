@@ -214,6 +214,8 @@ impl<T> Pool<T> {
     /// See [`PoolError`] for details.
     pub async fn timeout_get(&self, duration: Option<Duration>) -> Result<Object<T>, PoolError> {
         let inner = self.inner.as_ref();
+        let _ = inner.available.fetch_sub(1, Ordering::Relaxed);
+        let waiting = WaitingGuard(&inner.available);
         let permit = match (duration, inner.config.runtime) {
             (None, _) => inner
                 .semaphore
@@ -234,12 +236,12 @@ impl<T> Pool<T> {
             }
             (Some(_), None) => Err(PoolError::NoRuntimeSpecified),
         }?;
+        std::mem::forget(waiting);
         let obj = {
             let mut queue = inner.queue.lock().unwrap();
             queue.pop().unwrap()
         };
         permit.forget();
-        let _ = inner.available.fetch_sub(1, Ordering::Relaxed);
         Ok(Object {
             pool: Arc::downgrade(&self.inner),
             obj: Some(obj),
@@ -349,6 +351,16 @@ impl<T> Pool<T> {
                 0
             },
         }
+    }
+}
+
+/// Gives back what was taken from `available` if no [`Object`] was obtained,
+/// also if the future is dropped.
+struct WaitingGuard<'a>(&'a AtomicIsize);
+
+impl Drop for WaitingGuard<'_> {
+    fn drop(&mut self) {
+        let _ = self.0.fetch_add(1, Ordering::Relaxed);
     }
 }
 

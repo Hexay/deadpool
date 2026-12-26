@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Fix `Status::waiting` of the unmanaged pool, which was always 0
+
 ## [0.13.1] - 2026-08-26
 
 - Remove `num_cpus` dependency

@@ -177,3 +177,30 @@ async fn add_timeout() {
 
     assert_eq!(pool.try_remove().unwrap(), 2);
 }
+
+#[tokio::test]
+async fn status_waiting() {
+    let pool = Pool::from(vec![1]);
+    let obj = pool.get().await.unwrap();
+
+    let tasks: Vec<_> = (0..3)
+        .map(|_| {
+            let pool = pool.clone();
+            tokio::spawn(async move { pool.get().await.map(|obj| *obj) })
+        })
+        .collect();
+    task::yield_now().await;
+    assert_eq!(pool.status().available, 0);
+    assert_eq!(pool.status().waiting, 3);
+
+    tasks[0].abort();
+    task::yield_now().await;
+    assert_eq!(pool.status().waiting, 2);
+
+    drop(obj);
+    for task in tasks.into_iter().skip(1) {
+        assert_eq!(task.await.unwrap().unwrap(), 1);
+    }
+    assert_eq!(pool.status().available, 1);
+    assert_eq!(pool.status().waiting, 0);
+}
